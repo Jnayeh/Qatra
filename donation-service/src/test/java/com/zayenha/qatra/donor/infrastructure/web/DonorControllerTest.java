@@ -129,6 +129,32 @@ class DonorControllerTest {
     }
 
     @Test
+    void confirmBloodTypeByCenterStaffVerifiesAndOverridesType() {
+        var profile = aProfile();
+        profile.setBloodType(BloodType.O_NEGATIVE);
+        profile.setBloodTypeVerified(true);
+        when(commandUseCases.updateBloodTypeAdmin(eq(10L), any())).thenReturn(profile);
+        when(mapper.toProfileResponse(profile)).thenReturn(new DonorProfileResponse(
+                profile.getId(), profile.getUserId(), profile.getBloodType(),
+                profile.getBloodTypeVerified(), profile.getLatitude(), profile.getLongitude(),
+                profile.getCity(), profile.getAvailability(), profile.getNotificationPreferences(),
+                profile.getPermanentlyRestricted(), profile.getRestrictionReason(),
+                profile.getFlaggedForManualReview(), profile.getReliabilityScore(),
+                profile.getEligibleFromDate(), profile.getProfileComplete(),
+                profile.getTotalDonations(), profile.getCreatedAt(), profile.getUpdatedAt()));
+
+        var request = new UpdateBloodTypeRequest(BloodType.O_NEGATIVE);
+        var response = controller.confirmBloodType(10L, request);
+
+        verify(commandUseCases).updateBloodTypeAdmin(10L, BloodType.O_NEGATIVE);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().success()).isTrue();
+        assertThat(response.getBody().data().bloodType()).isEqualTo(BloodType.O_NEGATIVE);
+        assertThat(response.getBody().data().bloodTypeVerified()).isTrue();
+    }
+
+    @Test
     void updateLocationReturnsProfile() {
         var profile = aProfile();
         when(commandUseCases.updateLocation(eq(1L), any())).thenReturn(profile);

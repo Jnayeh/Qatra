@@ -157,6 +157,15 @@ public class DonorController {
         return ResponseEntity.ok().headers(headers).body(pdfBytes);
     }
 
+    @PutMapping("/api/v1/donors/{id}/blood-type")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'CENTER_ADMIN', 'CENTER_STAFF')")
+    public ResponseEntity<ApiResponse<DonorProfileResponse>> confirmBloodType(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateBloodTypeRequest request) {
+        var profile = donorCommandUseCases.updateBloodTypeAdmin(id, request.bloodType());
+        return ResponseEntity.ok(ApiResponse.success(mapper.toProfileResponse(profile)));
+    }
+
     @GetMapping("/api/v1/donors/{id}/eligibility")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'CENTER_ADMIN', 'CENTER_STAFF')")
     public ResponseEntity<ApiResponse<EligibilityDetailResponse>> getDonorEligibility(

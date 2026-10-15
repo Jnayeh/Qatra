@@ -83,7 +83,7 @@ public class DonorService implements DonorCommandUseCases, DonorQueryUseCases {
                 .orElseThrow(() -> new NotFoundException(
                         "Donor not found: " + donorId,
                         DonorErrorCode.DONOR_NOT_FOUND.name()));
-        var oldBloodType = profile.getBloodType();
+        var oldBloodType = profile.getBloodType() != null ? profile.getBloodType().name() : BloodType.UNKNOWN.name();
         profile.setBloodType(bloodType);
         profile.setBloodTypeVerified(true);
         profile.setUpdatedAt(Instant.now());
@@ -194,7 +194,7 @@ public class DonorService implements DonorCommandUseCases, DonorQueryUseCases {
                 .orElseThrow(() -> new NotFoundException(
                         "Donor not found: " + donorId,
                         DonorErrorCode.DONOR_NOT_FOUND.name()));
-        var oldRestricted = profile.getPermanentlyRestricted();
+        var oldRestricted = profile.getPermanentlyRestricted() != null ? profile.getPermanentlyRestricted() : Boolean.FALSE;
         profile.setPermanentlyRestricted(permanentlyRestricted);
         profile.setRestrictionReason(reason);
         profile.setUpdatedAt(Instant.now());
@@ -213,7 +213,7 @@ public class DonorService implements DonorCommandUseCases, DonorQueryUseCases {
                 .orElseThrow(() -> new NotFoundException(
                         "Donor not found: " + donorId,
                         DonorErrorCode.DONOR_NOT_FOUND.name()));
-        var oldFlagged = profile.getFlaggedForManualReview();
+        var oldFlagged = profile.getFlaggedForManualReview() != null ? profile.getFlaggedForManualReview() : Boolean.FALSE;
         profile.setFlaggedForManualReview(flagged);
         profile.setUpdatedAt(Instant.now());
         var saved = donorRepository.save(profile);

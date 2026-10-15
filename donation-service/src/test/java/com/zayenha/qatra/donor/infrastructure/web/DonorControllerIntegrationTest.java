@@ -55,6 +55,11 @@ class DonorControllerIntegrationTest {
         jdbcTemplate.execute("DELETE FROM users");
         jdbcTemplate.execute("ALTER SEQUENCE user_seq RESTART WITH 1");
         jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY TRUE");
+        // Recreate the admin actor used by admin endpoints: audit_logs.user_id must reference an existing user.
+        jdbcTemplate.update("""
+                INSERT INTO users (id, email, phone, hashed_password, display_name, status, email_verified, created_at)
+                VALUES (99, 'admin99@test.com', '0000000099', '$2a$10$placeholder', 'Test Admin', 'ACTIVE', TRUE, CURRENT_TIMESTAMP)
+                """);
         counter = 0;
     }
 
@@ -64,6 +69,13 @@ class DonorControllerIntegrationTest {
     }
 
     private void createProfile(long userId) throws Exception {
+        // setUp wipes the seeded users, so recreate the user row the donor profile references.
+        jdbcTemplate.update("""
+                INSERT INTO users (id, email, phone, hashed_password, display_name, status, email_verified, created_at)
+                VALUES (?, ?, ?, ?, ?, 'ACTIVE', TRUE, CURRENT_TIMESTAMP)
+                """,
+                userId, "user" + userId + "@test.com", String.format("%010d", userId),
+                "$2a$10$placeholder", "Test User " + userId);
         mockMvc.perform(put("/api/v1/donors/me")
                 .with(authentication(auth(userId)))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -273,5 +285,54 @@ class DonorControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.flaggedForManualReview").value(true));
+    }
+
+    @Test
+    void centerStaffCanConfirmAndChangeBloodType() throws Exception {
+        var userId = ++counter;
+        createProfile(userId);
+
+        var getProfile = mockMvc.perform(get("/api/v1/donors/me")
+                .with(authentication(auth(userId))))
+                .andExpect(status().isOk())
+                .andReturn();
+        var json = getProfile.getResponse().getContentAsString();
+        var id = json.substring(json.indexOf("\"id\":") + 5, json.indexOf(",", json.indexOf("\"id\":")));
+        id = id.trim();
+
+        var centerStaff = new UsernamePasswordAuthenticationToken(
+                userId, null, List.of(new SimpleGrantedAuthority("ROLE_CENTER_STAFF")));
+
+        mockMvc.perform(put("/api/v1/donors/" + id + "/blood-type")
+                .with(authentication(centerStaff))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"bloodType\": \"O_NEGATIVE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.bloodType").value("O_NEGATIVE"))
+                .andExpect(jsonPath("$.data.bloodTypeVerified").value(true));
+    }
+
+    @Test
+    void donorCannotConfirmBloodTypeOfDonor() throws Exception {
+        var userId = ++counter;
+        createProfile(userId);
+
+        var getProfile = mockMvc.perform(get("/api/v1/donors/me")
+                .with(authentication(auth(userId))))
+                .andExpect(status().isOk())
+                .andReturn();
+        var json = getProfile.getResponse().getContentAsString();
+        var id = json.substring(json.indexOf("\"id\":") + 5, json.indexOf(",", json.indexOf("\"id\":")));
+        id = id.trim();
+
+        var donorOnly = new UsernamePasswordAuthenticationToken(
+                userId, null, List.of(new SimpleGrantedAuthority("ROLE_DONOR")));
+
+        mockMvc.perform(put("/api/v1/donors/" + id + "/blood-type")
+                .with(authentication(donorOnly))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"bloodType\": \"O_NEGATIVE\"}"))
+                .andExpect(status().isForbidden());
     }
 }
